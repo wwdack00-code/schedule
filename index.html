@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Редактируемый виджет расписания</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #e5e7eb;
+    }
+    .edit-input {
+      @apply border border-slate-300 rounded-lg px-2 py-1 text-sm w-full bg-white/80 focus:outline-none focus:ring-2 focus:ring-slate-400;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4 gap-6">
+
+  <!-- ===== ВИДЖЕТ ===== -->
+  <div id="widget" class="w-full max-w-[640px] bg-gradient-to-br from-slate-200 via-slate-100 to-slate-300 
+              rounded-[40px] p-8 shadow-2xl border border-white/50 
+              text-slate-800 flex flex-col md:flex-row gap-6 relative overflow-hidden">
+
+    <!-- Левая колонка -->
+    <div class="flex-1 flex flex-col justify-between">
+      <div class="text-sm font-bold tracking-wider uppercase text-slate-500">
+        Следующий урок
+      </div>
+
+      <div class="flex items-center gap-4 mt-3">
+        <div id="next-icon" class="w-16 h-16 rounded-2xl bg-slate-300/70 flex items-center justify-center text-3xl shadow-inner"></div>
+        <div>
+          <div id="next-subject" class="text-2xl font-bold text-slate-900"></div>
+          <div id="next-room" class="inline-block bg-slate-400/30 text-slate-700 text-xs font-semibold px-3 py-1 rounded-full mt-1"></div>
+        </div>
+      </div>
+
+      <div id="next-time" class="text-5xl font-extrabold tracking-tight text-slate-900 mt-4"></div>
+      <div id="next-day" class="text-xl font-semibold text-slate-600 mt-1"></div>
+      <div id="dots" class="flex gap-2 mt-6"></div>
+    </div>
+
+    <!-- Правая колонка -->
+    <div class="w-full md:w-[280px] bg-slate-300/50 backdrop-blur-sm rounded-3xl p-5 
+                border border-slate-200/60 shadow-inner flex flex-col gap-4">
+      <div class="text-sm font-bold tracking-wider uppercase text-slate-500 mb-1">
+        Дальше
+      </div>
+      <div id="upcoming-list" class="flex flex-col gap-4"></div>
+    </div>
+
+  </div>
+
+  <!-- ===== ПАНЕЛЬ РЕДАКТИРОВАНИЯ ===== -->
+  <div class="w-full max-w-[640px] bg-white/95 backdrop-blur rounded-3xl p-5 shadow-xl border border-slate-200">
+    <div class="flex items-center justify-between mb-3">
+      <div class="text-sm font-bold uppercase tracking-wider text-slate-500">Редактор виджета</div>
+      <button id="reset-btn" class="text-xs text-red-500 hover:underline">Сбросить всё</button>
+    </div>
+
+    <!-- Следующий урок -->
+    <div class="mb-4">
+      <div class="text-xs font-bold text-slate-400 uppercase mb-2">Следующий урок</div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="edit-icon" class="edit-input" placeholder="Иконка (эмодзи)" />
+        <input id="edit-subject" class="edit-input" placeholder="Предмет" />
+        <input id="edit-room" class="edit-input" placeholder="Кабинет" />
+        <input id="edit-time" class="edit-input" placeholder="Время (8:30 – 9:10)" />
+        <input id="edit-day" class="edit-input col-span-2" placeholder="День (Завтра)" />
+        <input id="edit-dots" type="number" min="1" max="12" class="edit-input" placeholder="Кол-во точек" />
+      </div>
+    </div>
+
+    <!-- Список "Дальше" -->
+    <div class="mb-3">
+      <div class="text-xs font-bold text-slate-400 uppercase mb-2">Уроки «Дальше»</div>
+      <div id="upcoming-editor" class="flex flex-col gap-2"></div>
+      <button id="add-upcoming-btn" class="mt-2 w-full bg-slate-200 hover:bg-slate-300 rounded-lg py-2 text-sm font-semibold text-slate-700 transition">
+        + Добавить урок
+      </button>
+    </div>
+
+    <button id="save-btn" class="w-full bg-slate-800 text-white rounded-lg py-2.5 font-semibold hover:bg-slate-700 transition">
+      Сохранить
+    </button>
+    <div id="save-status" class="text-xs text-green-600 mt-2 text-center hidden">Сохранено ✓</div>
+  </div>
+
+  <script>
+    const defaultData = {
+      nextLesson: {
+        icon: "🏛️",
+        subject: "История",
+        room: "каб. 55",
+        time: "8:30 – 9:10",
+        day: "Завтра",
+        dots: 6
+      },
+      upcoming: [
+        { icon: "➗", subject: "Алгебра", time: "9:20", room: "каб. 3" },
+        { icon: "🎨", subject: "ИЗО", time: "10:20", room: "каб. 30" },
+        { icon: "🇬🇧", subject: "Английский", time: "11:20", room: "каб. 46, 58, 18" }
+      ]
+    };
+
+    let data = loadData();
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem('scheduleWidgetData');
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return structuredClone(defaultData);
+    }
+
+    function saveData() {
+      localStorage.setItem('scheduleWidgetData', JSON.stringify(data));
+      const status = document.getElementById('save-status');
+      status.classList.remove('hidden');
+      setTimeout(() => status.classList.add('hidden'), 1500);
+    }
+
+    function renderWidget() {
+      const n = data.nextLesson;
+
+      document.getElementById('next-icon').textContent = n.icon;
+      document.getElementById('next-subject').textContent = n.subject;
+      document.getElementById('next-room').textContent = n.room;
+      document.getElementById('next-time').textContent = n.time;
+      document.getElementById('next-day').textContent = n.day;
+
+      const dotsContainer = document.getElementById('dots');
+      dotsContainer.innerHTML = '';
+      for (let i = 0; i < n.dots; i++) {
+        const dot = document.createElement('div');
+        dot.className = i === 0
+          ? 'w-3 h-3 rounded-full bg-white shadow-sm'
+          : 'w-3 h-3 rounded-full bg-slate-400/50';
+        dotsContainer.appendChild(dot);
+      }
+
+      const list = document.getElementById('upcoming-list');
+      list.innerHTML = '';
+      data.upcoming.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-3';
+        row.innerHTML = `
+          <div class="w-8 h-8 rounded-full bg-slate-400/30 flex items-center justify-center text-lg shrink-0 mt-0.5">${item.icon}</div>
+          <div>
+            <div class="text-lg font-bold text-slate-900 leading-tight">${item.subject}</div>
+            <div class="text-sm font-medium text-slate-600">${item.time} · ${item.room}</div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderEditor() {
+      const n = data.nextLesson;
+      document.getElementById('edit-icon').value = n.icon;
+      document.getElementById('edit-subject').value = n.subject;
+      document.getElementById('edit-room').value = n.room;
+      document.getElementById('edit-time').value = n.time;
+      document.getElementById('edit-day').value = n.day;
+      document.getElementById('edit-dots').value = n.dots;
+
+      const editor = document.getElementById('upcoming-editor');
+      editor.innerHTML = '';
+      data.upcoming.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 items-center';
+        row.innerHTML = `
+          <input class="edit-input" placeholder="Иконка" value="${item.icon}" data-field="icon" data-idx="${idx}">
+          <input class="edit-input" placeholder="Предмет" value="${item.subject}" data-field="subject" data-idx="${idx}">
+          <input class="edit-input" placeholder="Время" value="${item.time}" data-field="time" data-idx="${idx}">
+          <input class="edit-input" placeholder="Кабинет" value="${item.room}" data-field="room" data-idx="${idx}">
+          <button class="remove-upcoming text-red-500 text-sm font-bold px-2" data-idx="${idx}">✕</button>
+        `;
+        editor.appendChild(row);
+      });
+
+      document.querySelectorAll('.remove-upcoming').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          data.upcoming.splice(idx, 1);
+          renderEditor();
+          renderWidget();
+        });
+      });
+    }
+
+    function collectEditorData() {
+      const n = data.nextLesson;
+      n.icon = document.getElementById('edit-icon').value;
+      n.subject = document.getElementById('edit-subject').value;
+      n.room = document.getElementById('edit-room').value;
+      n.time = document.getElementById('edit-time').value;
+      n.day = document.getElementById('edit-day').value;
+      n.dots = Math.max(1, Math.min(12, Number(document.getElementById('edit-dots').value) || 1));
+
+      const rows = document.querySelectorAll('#upcoming-editor > div');
+      data.upcoming = Array.from(rows).map(row => {
+        const inputs = row.querySelectorAll('input');
+        return {
+          icon: inputs[0].value,
+          subject: inputs[1].value,
+          time: inputs[2].value,
+          room: inputs[3].value
+        };
+      });
+    }
+
+    renderWidget();
+    renderEditor();
+
+    document.getElementById('save-btn').addEventListener('click', () => {
+      collectEditorData();
+      saveData();
+      renderWidget();
+    });
+
+    document.getElementById('add-upcoming-btn').addEventListener('click', () => {
+      collectEditorData();
+      data.upcoming.push({ icon: "📘", subject: "Новый урок", time: "12:00", room: "каб. 1" });
+      renderEditor();
+      renderWidget();
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      data = structuredClone(defaultData);
+      saveData();
+      renderWidget();
+      renderEditor();
+    });
+  </script>
+</body>
+</html>
